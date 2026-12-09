@@ -7,7 +7,7 @@ import org.springframework.ai.chat.client.ChatClient;
 
 import br.com.dealflow.application.port.out.Assistente;
 
-public class OpenAiAssistente implements Assistente {
+public class SpringAiAssistente implements Assistente {
 
 	private static final String SISTEMA = """
 			Você é um assistente de orçamento pessoal que responde em português do Brasil, de forma curta e natural,
@@ -20,7 +20,7 @@ public class OpenAiAssistente implements Assistente {
 	private final ChatClient chat;
 	private final Clock relogio;
 
-	public OpenAiAssistente(ChatClient.Builder builder, FerramentasOrcamento ferramentas, Clock relogio) {
+	public SpringAiAssistente(ChatClient.Builder builder, FerramentasOrcamento ferramentas, Clock relogio) {
 		this.chat = builder.defaultTools(ferramentas).build();
 		this.relogio = relogio;
 	}

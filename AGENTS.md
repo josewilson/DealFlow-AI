@@ -8,13 +8,13 @@ API de orçamento pessoal por voz: recebe áudio, transcreve, usa IA para entend
 
 ## Stack
 
-Java 21, Spring Boot 4.1.1, Spring AI 2.0.1 (OpenAI), Spring Data JPA + PostgreSQL, Bean Validation. Maven, sempre pelo wrapper. Pacote base: `br.com.dealflow`.
+Java 21, Spring Boot 4.1.1, Spring AI 2.0.1 (provedor Groq, via protocolo compatível com OpenAI), Spring Data JPA + PostgreSQL, Bean Validation. Maven, sempre pelo wrapper. Pacote base: `br.com.dealflow`.
 
 ## Comandos (PowerShell; em Linux/macOS use `./mvnw`)
 
 | Ação | Comando |
 |---|---|
-| Testes unitários (sem banco e sem OpenAI) | `.\mvnw.cmd test` |
+| Testes unitários (sem banco e sem provedor de IA) | `.\mvnw.cmd test` |
 | Testes de integração `*IT` (exigem o Postgres) | `.\mvnw.cmd test "-Dtest=*IT"` |
 | Subir a aplicação | `.\mvnw.cmd spring-boot:run` |
 | Subir o banco | `docker compose -f infra/docker-compose.yml up -d postgres` |
@@ -38,6 +38,6 @@ config  (único lugar que conhece adapters e casos de uso ao mesmo tempo)
 
 - Dinheiro é `BigDecimal` com escala 2; compare com `compareTo`.
 - Sem Lombok. Nenhuma dependência nova sem pedir (ela entra também em `ArquiteturaTest`).
-- Testes `*Test` rodam sem banco e sem chamar a OpenAI; testes `*IT` só rodam por execução explícita.
-- A chave da OpenAI vem só da variável `OPENAI_API_KEY`. Nunca em arquivo.
+- Testes `*Test` rodam sem banco e sem chamar nenhum provedor de IA; testes `*IT` só rodam por execução explícita.
+- A chave do Groq vem só da variável `GROQ_API_KEY`. Nunca em arquivo.
 - Não faça commit nem push sem pedido explícito.

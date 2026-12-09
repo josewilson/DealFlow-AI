@@ -25,7 +25,7 @@ import br.com.dealflow.application.OrcamentoService;
 import br.com.dealflow.application.port.out.Transacoes;
 import br.com.dealflow.domain.Transacao;
 
-/** Contrato HTTP sem contexto Spring, sem banco e sem OpenAI (IA substituída por fakes). */
+/** Contrato HTTP sem contexto Spring, sem banco e sem provedor de IA (IA substituída por fakes). */
 class OrcamentoControllerTest {
 
 	private final List<Transacao> guardadas = new ArrayList<>();

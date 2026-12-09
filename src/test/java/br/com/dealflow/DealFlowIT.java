@@ -19,7 +19,7 @@ import br.com.dealflow.domain.TipoTransacao;
 
 /**
  * Integração com o Postgres local (infra/docker-compose.yml): sobe o contexto completo, com os beans
- * do Spring AI, e grava de verdade. Não chama a OpenAI. Rode com {@code .\mvnw.cmd test "-Dtest=*IT"}.
+ * do Spring AI, e grava de verdade. Não chama o provedor de IA. Rode com {@code .\mvnw.cmd test "-Dtest=*IT"}.
  */
 @SpringBootTest
 class DealFlowIT {

@@ -10,21 +10,28 @@ spring:
     hibernate:
       ddl-auto: update
   ai:
+    # O starter do Spring AI chama-se "openai" porque implementa o protocolo da OpenAI,
+    # que o Groq também fala. Trocar de provedor = trocar base-url, chave e modelos.
     openai:
-      # A chave real vem SEMPRE da variável de ambiente OPENAI_API_KEY; o padrão só deixa a app subir sem ela.
-      api-key: ${OPENAI_API_KEY:sem-chave}
+      # A chave vem SEMPRE da variável de ambiente GROQ_API_KEY; o padrão só deixa a app subir sem ela.
+      api-key: ${GROQ_API_KEY:sem-chave}
+      base-url: https://api.groq.com/openai/v1
       chat:
         options:
-          model: gpt-4o-mini
+          model: qwen/qwen3.8-27b
+          # Teto de saída: o plano gratuito limita os tokens de saída por minuto e recusa pedidos acima dele (429).
+          max-completion-tokens: 500
       audio:
         transcription:
           options:
-            model: whisper-1
+            model: whisper-large-v3-turbo
             language: pt
-        speech:
-          options:
-            model: tts-1
-            voice: alloy
   servlet:
     multipart:
       max-file-size: 10MB
+
+dealflow:
+  voz:
+    # Voz do servidor desligada: o Groq não tem TTS em português. A voz é a do navegador (static/index.html).
+    # Para ligar com outro provedor TTS compatível, defina true e configure spring.ai.openai.audio.speech.*
+    servidor: false

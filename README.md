@@ -2,21 +2,21 @@
 
 # 🎙️ DealFlow AI
 
-**Orçamento pessoal por voz: fale, a IA entende, executa e responde.**
+**Orçamento pessoal por voz: fale, a IA entende, executa e responde. 100% gratuito de rodar.**
 
 API REST inteligente com Spring Boot e Spring AI que transforma comandos de voz em transações financeiras reais.
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.1-6DB33F?logo=springboot&logoColor=white)
 ![Spring AI](https://img.shields.io/badge/Spring%20AI-2.0.1-6DB33F?logo=spring&logoColor=white)
-![OpenAI](https://img.shields.io/badge/OpenAI-chat%20%7C%20whisper%20%7C%20tts-412991?logo=openai&logoColor=white)
+![Groq](https://img.shields.io/badge/IA-Groq%20(gratuito)-F55036)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-wrapper-C71A36?logo=apachemaven&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 ![Arquitetura](https://img.shields.io/badge/arquitetura-hexagonal-blueviolet)
 ![Testes](https://img.shields.io/badge/testes-22%20unit%C3%A1rios%20%2B%201%20integra%C3%A7%C3%A3o-brightgreen)
 
-[Visão geral](#-visão-geral) · [Fluxo](#-fluxo-principal) · [Arquitetura](#-arquitetura) · [Executar](#-como-executar) · [API](#-endpoints) · [Testes](#-testes) · [Aprendizados](#-o-que-aprendi)
+[Visão geral](#-visão-geral) · [Fluxo](#-fluxo-principal) · [Arquitetura](#-arquitetura) · [Executar](#-como-executar) · [Voz](#-voz-gratuita-no-navegador) · [API](#-endpoints) · [Testes](#-testes) · [Aprendizados](#-o-que-aprendi)
 
 </div>
 
@@ -24,13 +24,13 @@ API REST inteligente com Spring Boot e Spring AI que transforma comandos de voz 
 
 ## 📌 Visão geral
 
-A pessoa grava um áudio como *"gastei 35 reais e 90 no almoço hoje"*. A aplicação:
+A pessoa fala (ou grava um áudio): *"gastei 35 reais e 90 no almoço hoje"*. A aplicação:
 
-1. **transcreve** o áudio em texto (OpenAI `whisper-1`);
+1. **transcreve** o áudio em texto (Whisper no Groq);
 2. usa um **LLM** (`ChatClient`) para entender a intenção;
 3. o modelo chama **funções reais** da aplicação via **Tool Calling** (registrar, listar, consultar saldo);
 4. as **regras de negócio** do domínio validam e gravam no PostgreSQL;
-5. gera a **resposta final** em texto e, se quiser, em **voz** (OpenAI `tts-1`).
+5. gera a **resposta final** em texto, que o navegador **fala em voz alta** (Web Speech API).
 
 > O ponto central do projeto não é "usar IA", e sim **conectar a IA a uma aplicação real** sem misturar responsabilidades: a IA decide *o que* fazer, o código decide *se pode* e *como* fazer.
 
@@ -48,7 +48,6 @@ sequenceDiagram
     participant O as OrcamentoService
     participant D as Transacao (domínio)
     participant DB as PostgreSQL
-    participant S as Sintetizador (TTS)
 
     U->>API: POST /orcamento/comandos/audio (arquivo)
     API->>CS: porAudio(bytes, nome)
@@ -63,11 +62,7 @@ sequenceDiagram
     F-->>A: "Registrada: ..." (ou "ERRO: ..." se inválida)
     A-->>CS: "Anotei sua despesa de R$ 35,90 com almoço."
     CS-->>API: {transcricao, resposta}
-    API-->>U: 200 JSON
-    opt endpoint /audio/voz
-        API->>S: sintetizar(resposta)
-        S-->>U: audio/mpeg
-    end
+    API-->>U: 200 JSON (o navegador fala a resposta)
 ```
 
 Quando uma regra de negócio é violada, a ferramenta não lança exceção para o modelo: devolve `ERRO: ...` como texto, e a IA explica o problema à pessoa em vez de gravar.
@@ -94,7 +89,7 @@ flowchart LR
 
     subgraph OUT["adapter.out"]
         PERS["persistence<br/>JPA + PostgreSQL"]
-        AI["ai<br/>ChatClient · Whisper · TTS<br/>+ FerramentasOrcamento"]
+        AI["ai (Spring AI)<br/>ChatClient · Transcrição<br/>+ FerramentasOrcamento"]
     end
 
     CFG["config<br/>DealFlowConfig<br/>(monta os beans)"]
@@ -117,12 +112,12 @@ flowchart LR
 | `application` | Casos de uso e portas (entrada e saída) | ❌ |
 | `adapter.in.web` | Controller REST, DTOs, Bean Validation, tradução de erros em HTTP | ✅ |
 | `adapter.out.persistence` | Entidade JPA, repositório Spring Data, mapeamento para o domínio | ✅ |
-| `adapter.out.ai` | `ChatClient`, transcrição, voz e as ferramentas do Tool Calling | ✅ |
+| `adapter.out.ai` | `ChatClient`, transcrição, voz opcional e as ferramentas do Tool Calling | ✅ |
 | `config` | Montagem dos beans (único lugar que conhece adapters e casos de uso) | ✅ |
 
 **Decisões de projeto**
 
-- A IA é uma **porta de saída**: trocar de provedor ou usar *fakes* nos testes não toca no núcleo.
+- A IA é uma **porta de saída**: o provedor é um detalhe de infraestrutura. Trocar de provedor (ou usar *fakes* nos testes) não toca no núcleo.
 - Dinheiro é `BigDecimal` com escala 2; nunca `double`/`float`.
 - As ferramentas da IA só **traduzem parâmetros e delegam** aos casos de uso: nenhuma regra de negócio vive no código da IA.
 - `ArquiteturaTest` garante as regras acima a cada build (imports proibidos, `double`/`float`, lista de dependências).
@@ -133,6 +128,7 @@ flowchart LR
 DealFlow-AI/
 ├── infra/docker-compose.yml          # PostgreSQL 16 para desenvolvimento
 ├── pom.xml                           # Spring Boot 4.1.1 + BOM do Spring AI 2.0.1
+├── scripts/hooks/pre-commit          # bloqueia commit com chave de API
 ├── src/main/java/br/com/dealflow/
 │   ├── DealFlowApplication.java
 │   ├── domain/                       # Transacao, TipoTransacao, TransacaoInvalidaException
@@ -144,12 +140,11 @@ DealFlow-AI/
 │   │   ├── in/web/                   # OrcamentoController, OrcamentoExceptionHandler
 │   │   └── out/
 │   │       ├── persistence/          # TransacaoJpaEntity, repositório, adapter
-│   │       └── ai/                   # OpenAiAssistente, Transcritor, Sintetizador, FerramentasOrcamento
+│   │       └── ai/                   # SpringAiAssistente, Transcritor, Sintetizador, FerramentasOrcamento
 │   └── config/DealFlowConfig.java
 ├── src/main/resources/
-│   ├── application.yml, application-groq.yml
-│   └── static/index.html             # página: grava o microfone e fala a resposta (grátis)
-├── scripts/hooks/pre-commit          # bloqueia commit com chave de API
+│   ├── application.yml               # provedor, modelos e banco
+│   └── static/index.html             # página: grava o microfone e fala a resposta
 └── src/test/java/br/com/dealflow/    # domain, application, adapter, ArquiteturaTest, DealFlowIT
 ```
 
@@ -157,14 +152,17 @@ DealFlow-AI/
 
 | Camada | Tecnologia | Uso |
 |---|---|---|
-| Linguagem | Java 21 | `record`s, `switch`, API moderna |
+| Linguagem | Java 21 | `record`s, API moderna |
 | Framework | Spring Boot 4.1.1 | `webmvc`, `validation`, `data-jpa` |
-| IA | Spring AI 2.0.1 | `ChatClient`, `@Tool`, `TranscriptionModel`, `TextToSpeechModel` |
-| Modelos | OpenAI | `gpt-4o-mini` (chat), `whisper-1` (áudio→texto), `tts-1` (texto→voz) |
+| IA | Spring AI 2.0.1 | `ChatClient`, `@Tool`, `TranscriptionModel` |
+| Provedor de IA | [Groq](https://console.groq.com) (plano gratuito) | chat `qwen/qwen3.8-27b`; transcrição `whisper-large-v3-turbo` |
+| Voz | Web Speech API (navegador) | resposta falada em `pt-BR`, sem custo |
 | Persistência | Spring Data JPA + PostgreSQL 16 | tabela `transacao_orcamento` |
 | Build | Maven Wrapper | sem instalação prévia do Maven |
 | Infra | Docker Compose | banco local |
-| Testes | JUnit 5, AssertJ, MockMvc | unitários sem banco e sem OpenAI |
+| Testes | JUnit 5, AssertJ, MockMvc | unitários sem banco e sem provedor de IA |
+
+> O starter do Spring AI se chama `spring-ai-starter-model-openai` porque implementa o **protocolo da OpenAI**, que o Groq também fala. Por isso as propriedades começam com `spring.ai.openai.*`, mas **nenhuma conta da OpenAI é usada**.
 
 ## ✨ Melhoria implementada
 
@@ -181,28 +179,51 @@ Novas ferramentas para a IA: `registrarTransacao`, `listarTransacoes` (filtros p
 
 ## 🚀 Como executar
 
-**Pré-requisitos:** Java 21, Docker e uma chave da OpenAI com crédito.
+**Pré-requisitos:** Java 21, Docker e uma chave **gratuita** do Groq (sem cartão): crie em [console.groq.com/keys](https://console.groq.com/keys).
 
 ```powershell
 # 1. Banco (porta local 5436; troque com DEALFLOW_DB_PORT e ajuste DB_URL)
 docker compose -f infra/docker-compose.yml up -d postgres
 
-# 2. Chave da OpenAI: só por variável de ambiente, nunca em arquivo
-$env:OPENAI_API_KEY = "sk-..."
+# 2. Chave do Groq: só por variável de ambiente, nunca em arquivo
+$env:GROQ_API_KEY = "gsk_..."
 
 # 3. Subir a aplicação (porta 8080)
 .\mvnw.cmd spring-boot:run
 ```
 
-Em Linux/macOS use `./mvnw` e `export OPENAI_API_KEY=...`.
+Em Linux/macOS use `./mvnw` e `export GROQ_API_KEY=...`. Depois abra **http://localhost:8080/**.
 
 | Variável | Padrão | Para quê |
 |---|---|---|
-| `OPENAI_API_KEY` | `sem-chave` | Chave da OpenAI. Sem ela a app sobe, mas os endpoints de comando respondem 500 |
+| `GROQ_API_KEY` | `sem-chave` | Chave do Groq. Sem ela a app sobe, mas os endpoints de comando respondem 500 |
 | `DB_URL` | `jdbc:postgresql://localhost:5436/dealflow` | Banco |
 | `DB_USER` / `DB_PASSWORD` | `dealflow` / `dealflow` | Credenciais do banco local |
 
-Modelos e voz ficam em `src/main/resources/application.yml` (`spring.ai.openai.*`).
+Modelos e provedor ficam em `src/main/resources/application.yml` (`spring.ai.openai.*`). Para usar outro provedor compatível, troque `base-url`, a chave e os nomes dos modelos; o código não muda.
+
+**Limitações do plano gratuito:** há limite de requisições e de tokens de saída por minuto (por isso `max-completion-tokens: 500` no `application.yml`; se vier erro 429, espere cerca de 1 minuto). Modelos de raciocínio como `openai/gpt-oss-*` não funcionam neste projeto (devolvem `reasoning_content`, que o Spring AI reenvia e o Groq recusa); por isso o chat usa o Qwen. A voz do servidor está desligada (veja abaixo).
+
+## 🗣️ Voz gratuita no navegador
+
+A página **http://localhost:8080/** tem o botão 🎙️: segure e fale. O navegador grava o áudio (`MediaRecorder`), envia para `/orcamento/comandos/audio` e **fala a resposta** com a voz `pt-BR` do próprio navegador (Web Speech API). Também há campo de texto e o saldo atualizado em tempo real.
+
+- O Groq não tem voz (TTS) em português, então a **voz do servidor fica desligada** (`dealflow.voz.servidor: false`) e `/comandos/audio/voz` responde **501** com uma mensagem clara.
+- Para ligar a voz do servidor com outro provedor TTS compatível, defina `dealflow.voz.servidor: true` e configure `spring.ai.openai.audio.speech.*`.
+- O microfone exige `localhost` ou HTTPS. A qualidade da voz depende das vozes instaladas no sistema/navegador.
+
+## 🔐 Segurança das chaves
+
+- A chave só existe como **variável de ambiente** (`GROQ_API_KEY`); nenhum arquivo versionado tem chave real.
+- `.gitignore` bloqueia `.env*`, `application-local*.yml`, `*.key` e `secrets*`. Para guardar a chave localmente, use um desses arquivos.
+- **Hook de pré-commit** (`scripts/hooks/pre-commit`) recusa commits com padrões de chave (`sk-`, `gsk_`, `ghp_`, `AKIA...`). Ative uma vez por clone:
+
+```powershell
+git config core.hooksPath scripts/hooks
+```
+
+- No GitHub, ative também *Settings → Code security → Secret scanning* e *Push protection* (grátis em repositórios públicos) para bloquear no servidor.
+- Se uma chave vazar (chat, print, commit), **revogue-a** no painel do provedor e crie outra.
 
 ## 🔌 Endpoints
 
@@ -210,9 +231,9 @@ Base: `/orcamento`
 
 | Método | Rota | Descrição |
 |---|---|---|
-| `POST` | `/comandos/audio` | **Fluxo principal.** Multipart, campo `arquivo` (mp3, wav, m4a...). Retorna `{transcricao, resposta}` |
-| `POST` | `/comandos/audio/voz` | Igual, mas devolve a resposta falada (`audio/mpeg`, voz da OpenAI; 501 se desligada); transcrição no cabeçalho `X-Transcricao` (URL-encoded) |
+| `POST` | `/comandos/audio` | **Fluxo principal.** Multipart, campo `arquivo` (wav, mp3, m4a, webm...). Retorna `{transcricao, resposta}` |
 | `POST` | `/comandos/texto` | `{"texto": "..."}`: mesmo fluxo sem transcrição, para testar sem microfone |
+| `POST` | `/comandos/audio/voz` | Resposta falada pelo servidor (`audio/mpeg`). **501** enquanto a voz do servidor estiver desligada |
 | `POST` | `/transacoes` | Cria transação (201; 422 se inválida; 400 se faltar campo) |
 | `GET` | `/transacoes?categoria=&de=&ate=` | Lista transações (datas `AAAA-MM-DD`) |
 | `GET` | `/resumo?de=&ate=` | Receitas, despesas, saldo e despesas por categoria |
@@ -226,10 +247,7 @@ curl.exe -X POST localhost:8080/orcamento/comandos/texto `
   -d '{\"texto\":\"gastei 35 reais e 90 no almoco hoje\"}'
 
 # Áudio
-curl.exe -X POST localhost:8080/orcamento/comandos/audio -F "arquivo=@comando.mp3"
-
-# Resposta falada
-curl.exe -X POST localhost:8080/orcamento/comandos/audio/voz -F "arquivo=@comando.mp3" -o resposta.mp3
+curl.exe -X POST localhost:8080/orcamento/comandos/audio -F "arquivo=@comando.wav"
 
 # Conferir o que foi gravado
 curl.exe localhost:8080/orcamento/resumo
@@ -237,34 +255,7 @@ curl.exe localhost:8080/orcamento/resumo
 
 Falas para experimentar: *"recebi 3000 de salário"*, *"quanto gastei com alimentação este mês?"*, *"qual meu saldo?"*, *"gastei zero no mercado"* (a IA explica a recusa).
 
-Exemplo de transação criada diretamente pela API REST:
-
-```json
-{
-  "id": "4b3cb556-5533-45b9-bded-8ba02bd02fb7",
-  "tipo": "DESPESA",
-  "descricao": "almoco",
-  "categoria": "alimentacao",
-  "valor": 35.90,
-  "data": "2026-12-09"
-}
-```
-
-## 🆓 Testar sem pagar (perfil Groq)
-
-O Spring AI fala com qualquer API compatível com OpenAI, então dá para trocar só a configuração. O perfil `groq` usa o plano gratuito do [Groq](https://console.groq.com) (sem cartão): chat com `qwen/qwen3.8-27b` e transcrição com `whisper-large-v3-turbo`.
-
-```powershell
-$env:GROQ_API_KEY = "gsk_..."
-$env:SPRING_PROFILES_ACTIVE = "groq"
-.\mvnw.cmd spring-boot:run
-```
-
-Limitações deste perfil: o plano gratuito tem limite de requisições por minuto; o modelo `openai/gpt-oss-*` não funciona (ele devolve `reasoning_content`, que o Spring AI reenvia e o Groq recusa); e a **voz do servidor** (`/comandos/audio/voz`) fica desligada (501), pois o Groq não tem `tts-1` e seu modelo de voz só fala inglês. Para voz grátis em português, veja a seção abaixo.
-
-### Execução real (perfil Groq)
-
-Comandos de texto:
+### Execução real (Groq)
 
 ```text
 > gastei 12 reais no uber hoje
@@ -288,46 +279,28 @@ O sistema não aceita valor zero — precisa ser maior que zero para registrar. 
 
 Isso confirma o fluxo completo: **áudio → transcrição → LLM → Tool Calling → domínio → PostgreSQL → resposta**, incluindo a recusa de uma regra de negócio explicada pela IA.
 
-## 🗣️ Voz grátis, sem OpenAI (no navegador)
-
-A aplicação serve uma página em **http://localhost:8080/**: segure o botão 🎙️ e fale. O navegador grava o áudio, envia para `/orcamento/comandos/audio` (transcrição + IA + domínio) e **fala a resposta** com a voz `pt-BR` do próprio navegador (Web Speech API), sem custo e sem chave. Também há um campo de texto e o saldo atualizado em tempo real.
-
-- No perfil `groq` a voz do servidor fica desligada (`dealflow.voz.servidor: false`) e `/comandos/audio/voz` responde **501** com uma mensagem clara.
-- No perfil padrão (OpenAI) a voz do servidor continua disponível em `/comandos/audio/voz`.
-- O microfone exige `localhost` ou HTTPS. A qualidade da voz depende das vozes instaladas no sistema.
-
-## 🔐 Segurança das chaves
-
-- As chaves só existem como **variáveis de ambiente** (`OPENAI_API_KEY`, `GROQ_API_KEY`); nenhum arquivo versionado tem chave real.
-- `.gitignore` bloqueia `.env*`, `application-local*.yml`, `*.key` e `secrets*`. Para guardar chaves localmente, use um desses arquivos.
-- **Hook de pré-commit** (`scripts/hooks/pre-commit`) recusa commits com padrões de chave (`sk-`, `gsk_`, `ghp_`, `AKIA...`). Ative uma vez por clone:
-
-```powershell
-git config core.hooksPath scripts/hooks
-```
-
-- No GitHub, ative também *Settings → Code security → Secret scanning* e *Push protection* (grátis em repositórios públicos) para bloquear no servidor.
-- Se uma chave vazar (chat, print, commit), **revogue-a** no painel do provedor e crie outra.
-
 ## ✅ Testes
 
 | Comando | O que roda | Precisa de |
 |---|---|---|
-| `.\mvnw.cmd test` | Domínio, casos de uso, ferramentas do Tool Calling, contrato HTTP e regras de arquitetura | nada (sem banco, sem OpenAI) |
+| `.\mvnw.cmd test` | Domínio, casos de uso, ferramentas do Tool Calling, contrato HTTP e regras de arquitetura | nada (sem banco, sem provedor de IA) |
 | `.\mvnw.cmd test "-Dtest=*IT"` | Contexto completo + gravação real no PostgreSQL | Postgres no ar |
 
 A IA e a persistência são trocadas por *fakes* nos testes unitários, então eles são rápidos, gratuitos e determinísticos.
 
-> **Status da verificação:** o fluxo de IA foi exercitado de ponta a ponta com o perfil Groq (veja acima). A voz do servidor (`tts-1`) depende de uma conta OpenAI com crédito e não foi testada; a página de voz no navegador foi servida e os endpoints verificados, mas a gravação pelo microfone deve ser testada manualmente.
+> **Status da verificação:** o fluxo completo (texto e áudio → transcrição → IA → banco) foi exercitado de ponta a ponta no Groq. A página de voz foi servida e seus endpoints verificados, mas a **gravação pelo microfone no navegador deve ser testada manualmente**. A voz do servidor está desligada e não foi testada.
 
 ## 🧠 O que aprendi
 
-*(Escreva com as suas palavras.)* Pontos que o projeto ilustra:
+**Trocar a OpenAI pelo Groq sem mexer no núcleo.** A chave da OpenAI exige conta de API com saldo, separada da assinatura do ChatGPT, e sem crédito as chamadas falham mesmo com a chave válida. Para o projeto ser gratuito de rodar, substituí a OpenAI pelo Groq, que tem camada gratuita e é compatível com a API da OpenAI no Spring AI. A troca foi só de configuração (URL base, chave e nomes dos modelos), e `domain` e `application` não mudaram uma linha. Foi a prova mais concreta de que colocar a IA atrás de uma porta valeu a pena: o provedor virou um detalhe de infraestrutura.
 
-- **Tool Calling:** a IA não executa nada sozinha; ela *pede* a chamada de um método que eu escrevo, e as regras de negócio continuam no meu domínio.
-- **IA atrás de portas:** deixa o fluxo testável sem rede nem custo e permite trocar de provedor.
-- **Erro como texto:** devolver a falha da ferramenta como texto permite à IA se corrigir e explicar a recusa.
-- **Detalhe da transcrição:** a OpenAI deduz o formato pela extensão do arquivo, por isso o nome original é repassado.
+**Voz gratuita pelo navegador.** Para a resposta falada não depender de serviço pago, usei a Web Speech API do navegador, tanto para ouvir quanto para falar. O trade-off é que a qualidade depende do navegador e das vozes instaladas.
+
+**Segredos.** A chave do Groq entra só por variável de ambiente, protegida por `.gitignore`, hook de pré-commit e secret scanning do GitHub.
+
+**Tool Calling na prática.** A IA não executa nada sozinha: ela *pede* a chamada de um método que eu escrevo, e as regras de negócio continuam no meu domínio. Quando uma regra é violada, devolver o erro como texto (`ERRO: ...`) em vez de lançar exceção deixa a própria IA explicar a recusa à pessoa, sem gravar nada indevido.
+
+**Nem todo modelo serve.** Modelos de raciocínio (`gpt-oss`) quebraram o Tool Calling no Groq porque o Spring AI reenvia o campo `reasoning_content`, e o provedor recusa. Só descobri isso rodando de verdade, o que mostra que testar com *fakes* garante o meu código, mas não substitui um teste real com o provedor. Também aprendi que o formato do áudio é deduzido pela extensão do arquivo, por isso o nome original é repassado à transcrição.
 
 ## 🗺️ Próximos passos
 

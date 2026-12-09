@@ -4,11 +4,11 @@ import org.springframework.ai.audio.tts.TextToSpeechModel;
 
 import br.com.dealflow.application.port.out.Sintetizador;
 
-public class OpenAiSintetizador implements Sintetizador {
+public class SpringAiSintetizador implements Sintetizador {
 
 	private final TextToSpeechModel modelo;
 
-	public OpenAiSintetizador(TextToSpeechModel modelo) {
+	public SpringAiSintetizador(TextToSpeechModel modelo) {
 		this.modelo = modelo;
 	}
 
