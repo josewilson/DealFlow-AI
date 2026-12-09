@@ -49,7 +49,8 @@ class ArquiteturaTest {
 			"postgresql",
 			"spring-boot-starter-data-jpa-test",
 			"spring-boot-starter-validation-test",
-			"spring-boot-starter-webmvc-test");
+			"spring-boot-starter-webmvc-test",
+			"spring-ai-starter-model-openai");
 
 	private static Pattern importaDe(String pacote) {
 		return Pattern.compile("(?m)^\\s*import\\s+(static\\s+)?br\\.com\\.pedidos\\.api\\." + pacote + "\\b");

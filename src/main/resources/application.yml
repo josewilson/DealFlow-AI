@@ -9,3 +9,22 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: update
+  ai:
+    openai:
+      # A chave real vem SEMPRE da variável de ambiente OPENAI_API_KEY; o padrão só deixa a app subir sem ela.
+      api-key: ${OPENAI_API_KEY:sem-chave}
+      chat:
+        options:
+          model: gpt-4o-mini
+      audio:
+        transcription:
+          options:
+            model: whisper-1
+            language: pt
+        speech:
+          options:
+            model: tts-1
+            voice: alloy
+  servlet:
+    multipart:
+      max-file-size: 10MB

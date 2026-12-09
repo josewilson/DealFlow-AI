@@ -4,14 +4,14 @@ Fonte principal das regras do projeto, válida para qualquer agente de código. 
 
 ## Objetivo do serviço
 
-API REST para criação e consulta de pedidos.
+API REST para criação e consulta de pedidos e, no pacote `orcamento`, orçamento pessoal por voz com Spring AI (ver README.md).
 
 ## Stack
 
 - Java 21 (`java.version` no `pom.xml`)
 - Spring Boot 4.1.1 (`spring-boot-starter-parent`)
 - Maven, sempre pelo Maven Wrapper
-- Starters presentes: `webmvc`, `validation` e `data-jpa`, mais o driver PostgreSQL
+- Starters presentes: `webmvc`, `validation`, `data-jpa` e `spring-ai-starter-model-openai` (aprovado), mais o driver PostgreSQL
 - Pacote base: `br.com.pedidos.api`
 
 Na linha 4.x do Boot, o starter web é `spring-boot-starter-webmvc` (não `-web`) e cada starter tem seu `-test` correspondente.
