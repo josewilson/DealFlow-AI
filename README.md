@@ -247,6 +247,44 @@ Exemplo de transação criada diretamente pela API REST:
 }
 ```
 
+## 🆓 Testar sem pagar (perfil Groq)
+
+O Spring AI fala com qualquer API compatível com OpenAI, então dá para trocar só a configuração. O perfil `groq` usa o plano gratuito do [Groq](https://console.groq.com) (sem cartão): chat com `qwen/qwen3.8-27b` e transcrição com `whisper-large-v3-turbo`.
+
+```powershell
+$env:GROQ_API_KEY = "gsk_..."
+$env:SPRING_PROFILES_ACTIVE = "groq"
+.\mvnw.cmd spring-boot:run
+```
+
+Limitações deste perfil: o plano gratuito tem limite de requisições por minuto; o modelo `openai/gpt-oss-*` não funciona (ele devolve `reasoning_content`, que o Spring AI reenvia e o Groq recusa); e a **voz** (`/comandos/audio/voz`) não funciona, pois o Groq não tem `tts-1` e seu modelo de voz só fala inglês. Para voz em português, use o perfil padrão com a OpenAI.
+
+### Execução real (perfil Groq)
+
+Comandos de texto:
+
+```text
+> gastei 12 reais no uber hoje
+Pronto, registrei 12 reais no Uber, categoria transporte.
+
+> qual meu saldo?
+Seu saldo está em -R$ 60,40: você tem receitas de R$ 0,00 e despesas de R$ 60,40 (alimentação R$ 35,90, transporte R$ 12,00 e outra R$ 12,50).
+
+> gastei zero reais no mercado
+O sistema não aceita valor zero — precisa ser maior que zero para registrar. (...)
+```
+
+Áudio (WAV gerado com a voz do Windows dizendo *"Gastei quarenta e cinco reais no supermercado hoje"*):
+
+```json
+{
+  "transcricao": "Gastei 45 reais no supermercado hoje",
+  "resposta": "Pronto! Registrei sua despesa de R$ 45,00 no supermercado hoje (alimentação)."
+}
+```
+
+Isso confirma o fluxo completo: **áudio → transcrição → LLM → Tool Calling → domínio → PostgreSQL → resposta**, incluindo a recusa de uma regra de negócio explicada pela IA.
+
 ## ✅ Testes
 
 | Comando | O que roda | Precisa de |
@@ -256,7 +294,7 @@ Exemplo de transação criada diretamente pela API REST:
 
 A IA e a persistência são trocadas por *fakes* nos testes unitários, então eles são rápidos, gratuitos e determinísticos.
 
-> **Status da verificação:** a chamada real à OpenAI (tool calling, transcrição e voz) depende de uma conta com crédito. Quando rodar de ponta a ponta, inclua aqui prints e exemplos reais de requisição e resposta.
+> **Status da verificação:** o fluxo de IA foi exercitado de ponta a ponta com o perfil Groq (veja acima). A voz (TTS) ainda não foi testada, pois depende do `tts-1` da OpenAI (conta com crédito).
 
 ## 🧠 O que aprendi
 
