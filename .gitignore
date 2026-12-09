@@ -43,3 +43,11 @@ logs/
 
 ### Temporários ###
 pedido.json
+
+### Segredos: nunca versionar chaves de API ###
+.env
+.env.*
+application-local*.yml
+application-local*.properties
+*.key
+secrets*

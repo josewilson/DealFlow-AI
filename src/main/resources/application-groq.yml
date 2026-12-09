@@ -15,3 +15,6 @@ spring:
           options:
             model: whisper-large-v3-turbo
             language: pt
+dealflow:
+  voz:
+    servidor: false

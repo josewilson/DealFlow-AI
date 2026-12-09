@@ -65,6 +65,16 @@ class OrcamentoControllerTest {
 	}
 
 	@Test
+	@DisplayName("voz desligada: /audio/voz responde 501 com mensagem clara")
+	void vozDesligada() throws Exception {
+		var semVoz = MockMvcBuilders.standaloneSetup(new OrcamentoController(servico, servico,
+				new ComandoService((a, n) -> "x", t -> "y", null))).setControllerAdvice(new OrcamentoExceptionHandler()).build();
+		semVoz.perform(multipart("/orcamento/comandos/audio/voz")
+				.file(new MockMultipartFile("arquivo", "c.mp3", "audio/mpeg", new byte[] { 1 })))
+				.andExpect(status().is(501)).andExpect(jsonPath("$.mensagem").exists());
+	}
+
+	@Test
 	@DisplayName("comandos: texto, áudio (JSON) e áudio com voz (audio/mpeg); áudio vazio é 400")
 	void comandos() throws Exception {
 		mvc.perform(post("/orcamento/comandos/texto").contentType(MediaType.APPLICATION_JSON).content("{\"texto\":\"oi\"}"))

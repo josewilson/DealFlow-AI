@@ -14,7 +14,7 @@ API REST inteligente com Spring Boot e Spring AI que transforma comandos de voz 
 ![Maven](https://img.shields.io/badge/Maven-wrapper-C71A36?logo=apachemaven&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
 ![Arquitetura](https://img.shields.io/badge/arquitetura-hexagonal-blueviolet)
-![Testes](https://img.shields.io/badge/testes-19%20unit%C3%A1rios%20%2B%201%20integra%C3%A7%C3%A3o-brightgreen)
+![Testes](https://img.shields.io/badge/testes-22%20unit%C3%A1rios%20%2B%201%20integra%C3%A7%C3%A3o-brightgreen)
 
 [Visão geral](#-visão-geral) · [Fluxo](#-fluxo-principal) · [Arquitetura](#-arquitetura) · [Executar](#-como-executar) · [API](#-endpoints) · [Testes](#-testes) · [Aprendizados](#-o-que-aprendi)
 
@@ -146,7 +146,10 @@ DealFlow-AI/
 │   │       ├── persistence/          # TransacaoJpaEntity, repositório, adapter
 │   │       └── ai/                   # OpenAiAssistente, Transcritor, Sintetizador, FerramentasOrcamento
 │   └── config/DealFlowConfig.java
-├── src/main/resources/application.yml
+├── src/main/resources/
+│   ├── application.yml, application-groq.yml
+│   └── static/index.html             # página: grava o microfone e fala a resposta (grátis)
+├── scripts/hooks/pre-commit          # bloqueia commit com chave de API
 └── src/test/java/br/com/dealflow/    # domain, application, adapter, ArquiteturaTest, DealFlowIT
 ```
 
@@ -208,7 +211,7 @@ Base: `/orcamento`
 | Método | Rota | Descrição |
 |---|---|---|
 | `POST` | `/comandos/audio` | **Fluxo principal.** Multipart, campo `arquivo` (mp3, wav, m4a...). Retorna `{transcricao, resposta}` |
-| `POST` | `/comandos/audio/voz` | Igual, mas devolve a resposta falada (`audio/mpeg`); transcrição no cabeçalho `X-Transcricao` (URL-encoded) |
+| `POST` | `/comandos/audio/voz` | Igual, mas devolve a resposta falada (`audio/mpeg`, voz da OpenAI; 501 se desligada); transcrição no cabeçalho `X-Transcricao` (URL-encoded) |
 | `POST` | `/comandos/texto` | `{"texto": "..."}`: mesmo fluxo sem transcrição, para testar sem microfone |
 | `POST` | `/transacoes` | Cria transação (201; 422 se inválida; 400 se faltar campo) |
 | `GET` | `/transacoes?categoria=&de=&ate=` | Lista transações (datas `AAAA-MM-DD`) |
@@ -257,7 +260,7 @@ $env:SPRING_PROFILES_ACTIVE = "groq"
 .\mvnw.cmd spring-boot:run
 ```
 
-Limitações deste perfil: o plano gratuito tem limite de requisições por minuto; o modelo `openai/gpt-oss-*` não funciona (ele devolve `reasoning_content`, que o Spring AI reenvia e o Groq recusa); e a **voz** (`/comandos/audio/voz`) não funciona, pois o Groq não tem `tts-1` e seu modelo de voz só fala inglês. Para voz em português, use o perfil padrão com a OpenAI.
+Limitações deste perfil: o plano gratuito tem limite de requisições por minuto; o modelo `openai/gpt-oss-*` não funciona (ele devolve `reasoning_content`, que o Spring AI reenvia e o Groq recusa); e a **voz do servidor** (`/comandos/audio/voz`) fica desligada (501), pois o Groq não tem `tts-1` e seu modelo de voz só fala inglês. Para voz grátis em português, veja a seção abaixo.
 
 ### Execução real (perfil Groq)
 
@@ -285,6 +288,27 @@ O sistema não aceita valor zero — precisa ser maior que zero para registrar. 
 
 Isso confirma o fluxo completo: **áudio → transcrição → LLM → Tool Calling → domínio → PostgreSQL → resposta**, incluindo a recusa de uma regra de negócio explicada pela IA.
 
+## 🗣️ Voz grátis, sem OpenAI (no navegador)
+
+A aplicação serve uma página em **http://localhost:8080/**: segure o botão 🎙️ e fale. O navegador grava o áudio, envia para `/orcamento/comandos/audio` (transcrição + IA + domínio) e **fala a resposta** com a voz `pt-BR` do próprio navegador (Web Speech API), sem custo e sem chave. Também há um campo de texto e o saldo atualizado em tempo real.
+
+- No perfil `groq` a voz do servidor fica desligada (`dealflow.voz.servidor: false`) e `/comandos/audio/voz` responde **501** com uma mensagem clara.
+- No perfil padrão (OpenAI) a voz do servidor continua disponível em `/comandos/audio/voz`.
+- O microfone exige `localhost` ou HTTPS. A qualidade da voz depende das vozes instaladas no sistema.
+
+## 🔐 Segurança das chaves
+
+- As chaves só existem como **variáveis de ambiente** (`OPENAI_API_KEY`, `GROQ_API_KEY`); nenhum arquivo versionado tem chave real.
+- `.gitignore` bloqueia `.env*`, `application-local*.yml`, `*.key` e `secrets*`. Para guardar chaves localmente, use um desses arquivos.
+- **Hook de pré-commit** (`scripts/hooks/pre-commit`) recusa commits com padrões de chave (`sk-`, `gsk_`, `ghp_`, `AKIA...`). Ative uma vez por clone:
+
+```powershell
+git config core.hooksPath scripts/hooks
+```
+
+- No GitHub, ative também *Settings → Code security → Secret scanning* e *Push protection* (grátis em repositórios públicos) para bloquear no servidor.
+- Se uma chave vazar (chat, print, commit), **revogue-a** no painel do provedor e crie outra.
+
 ## ✅ Testes
 
 | Comando | O que roda | Precisa de |
@@ -294,7 +318,7 @@ Isso confirma o fluxo completo: **áudio → transcrição → LLM → Tool Call
 
 A IA e a persistência são trocadas por *fakes* nos testes unitários, então eles são rápidos, gratuitos e determinísticos.
 
-> **Status da verificação:** o fluxo de IA foi exercitado de ponta a ponta com o perfil Groq (veja acima). A voz (TTS) ainda não foi testada, pois depende do `tts-1` da OpenAI (conta com crédito).
+> **Status da verificação:** o fluxo de IA foi exercitado de ponta a ponta com o perfil Groq (veja acima). A voz do servidor (`tts-1`) depende de uma conta OpenAI com crédito e não foi testada; a página de voz no navegador foi servida e os endpoints verificados, mas a gravação pelo microfone deve ser testada manualmente.
 
 ## 🧠 O que aprendi
 

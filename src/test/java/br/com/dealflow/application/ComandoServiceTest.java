@@ -20,6 +20,14 @@ class ComandoServiceTest {
 	}
 
 	@Test
+	@DisplayName("sem sintetizador (voz desligada), falar lança VozIndisponivelException")
+	void semVoz() {
+		var semVoz = new ComandoService((a, n) -> "x", t -> "y", null);
+		assertThat(semVoz.porTexto("oi").resposta()).isEqualTo("y");
+		assertThatThrownBy(() -> semVoz.falar("oi")).isInstanceOf(VozIndisponivelException.class);
+	}
+
+	@Test
 	@DisplayName("recusa áudio e texto vazios sem chamar a IA; sintetiza a voz")
 	void vazioEVoz() {
 		assertThatThrownBy(() -> comando.porAudio(new byte[0], "a.mp3")).isInstanceOf(ComandoVazioException.class);

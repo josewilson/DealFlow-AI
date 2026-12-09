@@ -5,6 +5,8 @@ import java.time.Clock;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -51,14 +53,15 @@ public class DealFlowConfig {
 	}
 
 	@Bean
+	@ConditionalOnProperty(name = "dealflow.voz.servidor", havingValue = "true", matchIfMissing = true)
 	public Sintetizador sintetizador(TextToSpeechModel modelo) {
 		return new OpenAiSintetizador(modelo);
 	}
 
 	@Bean
 	public ProcessarComando processarComando(Transcritor transcritor, Assistente assistente,
-			Sintetizador sintetizador) {
-		return new ComandoService(transcritor, assistente, sintetizador);
+			ObjectProvider<Sintetizador> sintetizador) {
+		return new ComandoService(transcritor, assistente, sintetizador.getIfAvailable());
 	}
 
 }

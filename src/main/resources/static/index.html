@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DealFlow AI</title>
+<style>
+  :root { --bg:#0f1220; --card:#181c30; --fg:#e8eaf6; --mut:#8c93b8; --ac:#7c5cff; --ok:#3ddc97; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); display:flex; justify-content:center; padding:24px; }
+  main { width:100%; max-width:640px; display:grid; gap:16px; }
+  h1 { margin:0; font-size:1.6rem; } h1 span { color:var(--ac); }
+  p.sub { margin:0; color:var(--mut); }
+  .card { background:var(--card); border-radius:16px; padding:20px; display:grid; gap:12px; }
+  button { border:0; border-radius:12px; padding:14px 18px; font-size:1rem; font-weight:600; cursor:pointer; background:var(--ac); color:#fff; }
+  button.gravando { background:var(--bad); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .linha { display:flex; gap:8px; } .linha input { flex:1; }
+  input[type=text] { padding:12px; border-radius:10px; border:1px solid #2c3254; background:#10142a; color:var(--fg); font-size:1rem; }
+  label { color:var(--mut); font-size:.9rem; display:flex; gap:8px; align-items:center; }
+  .bolha { padding:12px 14px; border-radius:12px; background:#10142a; white-space:pre-wrap; }
+  .bolha small { color:var(--mut); display:block; margin-bottom:4px; }
+  .saldo { display:flex; justify-content:space-between; } .neg { color:var(--bad); } .pos { color:var(--ok); }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <h1>DealFlow <span>AI</span></h1>
+    <p class="sub">Fale um gasto ou receita. A voz da resposta usa o seu navegador (grátis).</p>
+  </div>
+
+  <section class="card" aria-label="Resumo">
+    <div class="saldo"><span>Saldo</span><strong id="saldo">—</strong></div>
+    <div class="saldo"><span>Receitas / Despesas</span><span id="rd">—</span></div>
+  </section>
+
+  <section class="card" aria-label="Comando">
+    <button id="mic">🎙️ Segure para falar</button>
+    <div class="linha">
+      <input type="text" id="texto" placeholder="ou digite: gastei 20 no almoço">
+      <button id="enviar">Enviar</button>
+    </div>
+    <label><input type="checkbox" id="falar" checked> Falar a resposta em voz alta</label>
+  </section>
+
+  <section id="log" class="card" aria-live="polite"></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const brl = n => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+async function atualizarResumo() {
+  const r = await (await fetch('/orcamento/resumo')).json();
+  $('saldo').textContent = brl(r.saldo);
+  $('saldo').className = Number(r.saldo) < 0 ? 'neg' : 'pos';
+  $('rd').textContent = brl(r.receitas) + ' / ' + brl(r.despesas);
+}
+
+function bolha(rotulo, texto) {
+  const d = document.createElement('div');
+  d.className = 'bolha';
+  const s = document.createElement('small');
+  s.textContent = rotulo;
+  d.append(s, document.createTextNode(texto)); // textContent: nunca interpreta HTML da IA
+  $('log').prepend(d);
+}
+
+function falar(texto) {
+  if (!$('falar').checked || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = 'pt-BR';
+  const v = speechSynthesis.getVoices().find(v => v.lang === 'pt-BR');
+  if (v) u.voice = v;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+async function tratar(promessa) {
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const resp = await promessa;
+    const corpo = await resp.json();
+    if (!resp.ok) throw new Error(corpo.mensagem || corpo.error || resp.status);
+    bolha('Você disse', corpo.transcricao);
+    bolha('DealFlow', corpo.resposta);
+    falar(corpo.resposta);
+    atualizarResumo();
+  } catch (e) {
+    bolha('Erro', String(e.message || e));
+  } finally {
+    document.querySelectorAll('button').forEach(b => b.disabled = false);
+  }
+}
+
+$('enviar').onclick = () => {
+  const texto = $('texto').value.trim();
+  if (!texto) return;
+  $('texto').value = '';
+  tratar(fetch('/orcamento/comandos/texto', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto })
+  }));
+};
+$('texto').onkeydown = e => { if (e.key === 'Enter') $('enviar').click(); };
+
+let gravador, pedacos = [];
+async function iniciar() {
+  const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
+  pedacos = [];
+  gravador = new MediaRecorder(fluxo);
+  gravador.ondataavailable = e => pedacos.push(e.data);
+  gravador.onstop = () => {
+    fluxo.getTracks().forEach(t => t.stop());
+    const ext = (gravador.mimeType || 'audio/webm').includes('mp4') ? 'mp4' : 'webm';
+    const form = new FormData();
+    form.append('arquivo', new Blob(pedacos, { type: gravador.mimeType }), 'comando.' + ext);
+    tratar(fetch('/orcamento/comandos/audio', { method: 'POST', body: form }));
+  };
+  gravador.start();
+  $('mic').classList.add('gravando');
+  $('mic').textContent = '⏹️ Solte para enviar';
+}
+function parar() {
+  if (gravador && gravador.state === 'recording') gravador.stop();
+  $('mic').classList.remove('gravando');
+  $('mic').textContent = '🎙️ Segure para falar';
+}
+$('mic').onpointerdown = () => iniciar().catch(e => bolha('Erro', 'Microfone indisponível: ' + e.message));
+$('mic').onpointerup = $('mic').onpointerleave = parar;
+
+atualizarResumo();
+</script>
+</body>
+</html>

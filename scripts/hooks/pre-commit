@@ -1,0 +1,10 @@
+#!/bin/sh
+# Bloqueia commit que contenha chave de API (OpenAI sk-..., Groq gsk_..., GitHub ghp_/github_pat_, AWS AKIA...).
+# Ativação (uma vez por clone): git config core.hooksPath scripts/hooks
+PADRAO='(sk-(proj-)?[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16})'
+if git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' | grep -Eq "$PADRAO"; then
+  echo "COMMIT BLOQUEADO: há algo parecido com uma chave de API no que você vai commitar." >&2
+  git diff --cached -U0 --no-color | grep '^+' | grep -v '^+++' | grep -En "$PADRAO" | sed -E 's/(.{40}).*/\1.../' >&2
+  echo "Use variáveis de ambiente (OPENAI_API_KEY, GROQ_API_KEY). Se for falso positivo: git commit --no-verify" >&2
+  exit 1
+fi

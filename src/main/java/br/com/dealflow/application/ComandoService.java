@@ -12,6 +12,7 @@ public class ComandoService implements ProcessarComando {
 	private final Assistente assistente;
 	private final Sintetizador sintetizador;
 
+	/** {@code sintetizador} pode ser null: sem voz no servidor, {@link #falar} lança VozIndisponivelException. */
 	public ComandoService(Transcritor transcritor, Assistente assistente, Sintetizador sintetizador) {
 		this.transcritor = transcritor;
 		this.assistente = assistente;
@@ -36,6 +37,9 @@ public class ComandoService implements ProcessarComando {
 
 	@Override
 	public byte[] falar(String texto) {
+		if (sintetizador == null) {
+			throw new VozIndisponivelException();
+		}
 		return sintetizador.sintetizar(texto);
 	}
 
