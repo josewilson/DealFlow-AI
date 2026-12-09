@@ -22,6 +22,7 @@ import br.com.dealflow.adapter.in.web.OrcamentoController;
 import br.com.dealflow.adapter.in.web.OrcamentoExceptionHandler;
 import br.com.dealflow.application.ComandoService;
 import br.com.dealflow.application.OrcamentoService;
+import br.com.dealflow.application.ProvedorDeIaException;
 import br.com.dealflow.application.port.out.Transacoes;
 import br.com.dealflow.domain.Transacao;
 
@@ -72,6 +73,18 @@ class OrcamentoControllerTest {
 		semVoz.perform(multipart("/orcamento/comandos/audio/voz")
 				.file(new MockMultipartFile("arquivo", "c.mp3", "audio/mpeg", new byte[] { 1 })))
 				.andExpect(status().is(501)).andExpect(jsonPath("$.mensagem").exists());
+	}
+
+	@Test
+	@DisplayName("falha do provedor de IA (áudio inválido, limite do plano) vira 502 com mensagem, não 500")
+	void provedorFalha() throws Exception {
+		var falha = MockMvcBuilders.standaloneSetup(new OrcamentoController(servico, servico,
+				new ComandoService((a, n) -> {
+					throw new ProvedorDeIaException("transcrição", new RuntimeException("429 limite"));
+				}, t -> "y", null))).setControllerAdvice(new OrcamentoExceptionHandler()).build();
+		falha.perform(multipart("/orcamento/comandos/audio")
+				.file(new MockMultipartFile("arquivo", "c.webm", "audio/webm", new byte[] { 1 })))
+				.andExpect(status().is(502)).andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString("429")));
 	}
 
 	@Test

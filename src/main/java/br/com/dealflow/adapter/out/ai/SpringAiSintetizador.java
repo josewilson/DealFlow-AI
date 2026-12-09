@@ -2,6 +2,7 @@ package br.com.dealflow.adapter.out.ai;
 
 import org.springframework.ai.audio.tts.TextToSpeechModel;
 
+import br.com.dealflow.application.ProvedorDeIaException;
 import br.com.dealflow.application.port.out.Sintetizador;
 
 public class SpringAiSintetizador implements Sintetizador {
@@ -14,7 +15,11 @@ public class SpringAiSintetizador implements Sintetizador {
 
 	@Override
 	public byte[] sintetizar(String texto) {
-		return modelo.call(texto);
+		try {
+			return modelo.call(texto);
+		} catch (RuntimeException e) {
+			throw new ProvedorDeIaException("voz", e);
+		}
 	}
 
 }

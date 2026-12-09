@@ -36,7 +36,7 @@
   </section>
 
   <section class="card" aria-label="Comando">
-    <button id="mic">🎙️ Segure para falar</button>
+    <button id="mic">🎙️ Clique para falar</button>
     <div class="linha">
       <input type="text" id="texto" placeholder="ou digite: gastei 20 no almoço">
       <button id="enviar">Enviar</button>
@@ -82,7 +82,7 @@ async function tratar(promessa) {
   try {
     const resp = await promessa;
     const corpo = await resp.json();
-    if (!resp.ok) throw new Error(corpo.mensagem || corpo.error || resp.status);
+    if (!resp.ok) throw new Error(corpo.mensagem || corpo.error || ("HTTP " + resp.status));
     bolha('Você disse', corpo.transcricao);
     bolha('DealFlow', corpo.resposta);
     falar(corpo.resposta);
@@ -104,30 +104,50 @@ $('enviar').onclick = () => {
 };
 $('texto').onkeydown = e => { if (e.key === 'Enter') $('enviar').click(); };
 
-let gravador, pedacos = [];
+let gravador = null, pedacos = [], inicio = 0, ocupado = false;
+const MIN_MS = 800;
+
 async function iniciar() {
-  const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
-  pedacos = [];
-  gravador = new MediaRecorder(fluxo);
-  gravador.ondataavailable = e => pedacos.push(e.data);
-  gravador.onstop = () => {
-    fluxo.getTracks().forEach(t => t.stop());
-    const ext = (gravador.mimeType || 'audio/webm').includes('mp4') ? 'mp4' : 'webm';
-    const form = new FormData();
-    form.append('arquivo', new Blob(pedacos, { type: gravador.mimeType }), 'comando.' + ext);
-    tratar(fetch('/orcamento/comandos/audio', { method: 'POST', body: form }));
-  };
-  gravador.start();
-  $('mic').classList.add('gravando');
-  $('mic').textContent = '⏹️ Solte para enviar';
+  if (ocupado || gravador) return;
+  ocupado = true;
+  try {
+    const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true });
+    pedacos = [];
+    const g = new MediaRecorder(fluxo);
+    g.ondataavailable = e => { if (e.data.size) pedacos.push(e.data); };
+    g.onstop = () => {
+      fluxo.getTracks().forEach(t => t.stop());
+      gravador = null;
+      $("mic").classList.remove("gravando");
+      $("mic").textContent = "🎙️ Clique para falar";
+      const duracao = Date.now() - inicio;
+      const blob = new Blob(pedacos, { type: g.mimeType });
+      if (duracao < MIN_MS || blob.size < 1000) {
+        bolha("Aviso", "Gravação muito curta. Clique, fale a frase inteira e clique de novo para enviar.");
+        return;
+      }
+      const ext = (g.mimeType || "audio/webm").includes("mp4") ? "mp4" : "webm";
+      const form = new FormData();
+      form.append("arquivo", blob, "comando." + ext);
+      tratar(fetch("/orcamento/comandos/audio", { method: "POST", body: form }));
+    };
+    g.start();
+    gravador = g;
+    inicio = Date.now();
+    $("mic").classList.add("gravando");
+    $("mic").textContent = "⏹️ Gravando... clique para enviar";
+  } catch (e) {
+    bolha("Erro", "Microfone indisponível: " + e.message);
+  } finally {
+    ocupado = false;
+  }
 }
-function parar() {
-  if (gravador && gravador.state === 'recording') gravador.stop();
-  $('mic').classList.remove('gravando');
-  $('mic').textContent = '🎙️ Segure para falar';
-}
-$('mic').onpointerdown = () => iniciar().catch(e => bolha('Erro', 'Microfone indisponível: ' + e.message));
-$('mic').onpointerup = $('mic').onpointerleave = parar;
+
+$("mic").onclick = () => {
+  if (gravador && gravador.state === "recording") gravador.stop();
+  else iniciar();
+};
+$("mic").textContent = "🎙️ Clique para falar";
 
 atualizarResumo();
 </script>

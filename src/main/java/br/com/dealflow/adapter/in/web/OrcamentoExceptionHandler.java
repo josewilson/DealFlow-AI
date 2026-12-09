@@ -5,10 +5,11 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import br.com.dealflow.application.ComandoVazioException;
+import br.com.dealflow.application.ProvedorDeIaException;
 import br.com.dealflow.application.VozIndisponivelException;
 import br.com.dealflow.domain.TransacaoInvalidaException;
 
-/** Regra de negócio vira 422; comando vazio vira 400; voz desligada vira 501. */
+/** Regra de negócio vira 422; comando vazio vira 400; voz desligada vira 501; falha do provedor de IA vira 502. */
 @RestControllerAdvice(assignableTypes = OrcamentoController.class)
 public class OrcamentoExceptionHandler {
 
@@ -23,6 +24,11 @@ public class OrcamentoExceptionHandler {
 	@ExceptionHandler(VozIndisponivelException.class)
 	ResponseEntity<Erro> vozIndisponivel(VozIndisponivelException e) {
 		return ResponseEntity.status(501).body(new Erro(501, e.getMessage()));
+	}
+
+	@ExceptionHandler(ProvedorDeIaException.class)
+	ResponseEntity<Erro> provedorDeIa(ProvedorDeIaException e) {
+		return ResponseEntity.status(502).body(new Erro(502, e.getMessage()));
 	}
 
 	@ExceptionHandler(ComandoVazioException.class)

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 
 import org.springframework.ai.chat.client.ChatClient;
 
+import br.com.dealflow.application.ProvedorDeIaException;
 import br.com.dealflow.application.port.out.Assistente;
 
 public class SpringAiAssistente implements Assistente {
@@ -27,7 +28,11 @@ public class SpringAiAssistente implements Assistente {
 
 	@Override
 	public String responder(String comando) {
-		return chat.prompt().system(SISTEMA.formatted(LocalDate.now(relogio))).user(comando).call().content();
+		try {
+			return chat.prompt().system(SISTEMA.formatted(LocalDate.now(relogio))).user(comando).call().content();
+		} catch (RuntimeException e) {
+			throw new ProvedorDeIaException("entendimento do comando", e);
+		}
 	}
 
 }

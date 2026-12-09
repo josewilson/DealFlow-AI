@@ -206,7 +206,7 @@ Modelos e provedor ficam em `src/main/resources/application.yml` (`spring.ai.ope
 
 ## 🗣️ Voz gratuita no navegador
 
-A página **http://localhost:8080/** tem o botão 🎙️: segure e fale. O navegador grava o áudio (`MediaRecorder`), envia para `/orcamento/comandos/audio` e **fala a resposta** com a voz `pt-BR` do próprio navegador (Web Speech API). Também há campo de texto e o saldo atualizado em tempo real.
+A página **http://localhost:8080/** tem o botão 🎙️: clique, fale e clique de novo para enviar (gravações com menos de 0,8 s são descartadas com um aviso). O navegador grava o áudio (`MediaRecorder`), envia para `/orcamento/comandos/audio` e **fala a resposta** com a voz `pt-BR` do próprio navegador (Web Speech API). Também há campo de texto e o saldo atualizado em tempo real.
 
 - O Groq não tem voz (TTS) em português, então a **voz do servidor fica desligada** (`dealflow.voz.servidor: false`) e `/comandos/audio/voz` responde **501** com uma mensagem clara.
 - Para ligar a voz do servidor com outro provedor TTS compatível, defina `dealflow.voz.servidor: true` e configure `spring.ai.openai.audio.speech.*`.
