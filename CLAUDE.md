@@ -1,5 +1,5 @@
 # CLAUDE.md
 
-API REST de pedidos em Java 21 e Spring Boot, com arquitetura hexagonal. As regras do projeto ficam em `AGENTS.md`, que é a fonte principal e vale para qualquer agente. Este arquivo apenas o importa, para o Claude Code receber as mesmas regras.
+API REST de orçamento por voz em Java 21, Spring Boot e Spring AI, com arquitetura hexagonal. As regras ficam em `AGENTS.md`, que vale para qualquer agente. Este arquivo apenas o importa.
 
 @AGENTS.md
